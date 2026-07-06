@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hệ thống Quản lý Cấp phát Nhiên liệu Tự động - XNTN Thủ Thiêm</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛽</text></svg>">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts -->
@@ -128,36 +129,161 @@
 
             /* Các thanh công cụ, nút nhỏ lại chút cho gọn */
             .tab-content .flex.flex-wrap.gap-3 > button { font-size: 12px; padding: 6px 10px; }
+
+            /* Thanh cuộn ngang trên mobile: to hơn nữa để dễ kéo bằng ngón tay */
+            .overflow-x-auto::-webkit-scrollbar, .tab-content table::-webkit-scrollbar { height: 20px; }
+            /* Nút trong header phân bổ xuống hàng gọn gàng, không tràn */
+            #tab-allocation .flex.items-center.space-x-3 { flex-wrap: wrap; gap: 8px; }
+            #tab-allocation .flex.items-center.space-x-3 > button { margin-top: 4px !important; font-size: 12px; padding: 8px 10px; }
+            /* Ẩn ô chọn ảnh nền trên header mobile cho gọn (đã có class hidden md:inline-block) */
+            /* Card cân đối nhiên liệu xếp 1 cột trên mobile */
+            #fuel-balance-container { grid-template-columns: 1fr !important; }
+            /* Modal vừa màn hình, cuộn được nếu dài */
+            .fixed.inset-0 > div { max-height: 92vh; overflow-y: auto; width: 94% !important; }
         }
         /* Nút hamburger ẩn trên desktop */
         #hamburger-btn { display: none; }
-        /* ===== CHẾ ĐỘ SÁNG DỊU (bật bằng class 'light' trên body) =====
-        Dùng filter đảo màu nhẹ + chỉnh sắc để nền tối thành nền sáng dịu, không chói.
-        Ảnh và biểu tượng được đảo ngược lại để giữ màu thật. */
-        /* Chế độ sáng: áp filter lên VÙNG NỘI DUNG, KHÔNG áp lên body
-           (tránh làm hỏng position:fixed của sidebar & nút hamburger trên mobile). */
-        body.light { background: #eef1f6; }
-        body.light main,
-        body.light aside.w-72,
-        body.light .print-only { filter: invert(0.92) hue-rotate(180deg); }
-        body.light img, body.light .fa-solid, body.light .fa-regular, body.light .fa-brands,
-        body.light i, body.light svg { filter: invert(1) hue-rotate(180deg); }
-        /* Header giữ nền tối riêng để nút hamburger không bị filter che chạm */
-        /* Custom scrollbar */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
+                /* ============================================================
+           CHẾ ĐỘ SÁNG CHUYÊN NGHIỆP - TÔNG XĂNG DẦU (cam hổ phách + xanh tin cậy)
+           Dùng CSS thật thay cho filter invert (đẹp & ổn định hơn)
+           ============================================================ */
+        body.light {
+            background-color: #eef2f7;
+            background-image:
+                radial-gradient(circle at 12% 18%, rgba(245,158,11,0.10), transparent 42%),
+                radial-gradient(circle at 88% 82%, rgba(37,99,235,0.10), transparent 45%),
+                linear-gradient(135deg, #f1f5f9 0%, #e8eef5 100%);
+            background-attachment: fixed;
+            color: #1e293b;
         }
-        ::-webkit-scrollbar-track {
-            background: #f1f1f1;
+        /* Khi CÓ ảnh nền: tắt gradient của body, dùng ảnh làm nền thật qua lớp ::before */
+        body.light.has-bg { background-image: none !important; }
+        body.light.has-bg::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: var(--fams-bg-image);
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            z-index: 0;               /* nằm trên nền body, dưới nội dung */
+            pointer-events: none;
         }
+        /* Lớp phủ trắng mờ lên trên ảnh — độ mờ điều chỉnh qua biến --fams-overlay */
+        body.light.has-bg::after {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(241,245,249, var(--fams-overlay, 0.30));
+            z-index: 0;
+            pointer-events: none;
+        }
+        /* Đẩy toàn bộ nội dung (sidebar + main) lên TRÊN lớp ảnh nền */
+        body.light.has-bg .flex.flex-1 { position: relative; z-index: 1; }
+        /* Sidebar sáng: nền trắng ngà, viền cam nhạt */
+        body.light aside.w-72 { background: rgba(255,255,255,0.92) !important; border-right: 1px solid #e2d3b8 !important; backdrop-filter: blur(6px); }
+        body.light aside .border-b, body.light aside .border-t { border-color: #ece3d1 !important; }
+        body.light aside h1 { color: #b45309 !important; }
+        body.light aside span, body.light aside label, body.light aside .text-slate-400, body.light aside .text-slate-500 { color: #64748b !important; }
+        body.light .nav-btn { color: #475569 !important; }
+        body.light .nav-btn:hover { background: #fdf3e2 !important; color: #b45309 !important; }
+        body.light .nav-btn.text-amber-400 { color: #b45309 !important; background: #fcefd8 !important; }
+        body.light aside input[type="month"] { background: #f8fafc !important; border-color: #d9c9ab !important; color: #1e293b !important; }
+
+        /* Vùng nội dung chính sáng */
+        body.light main { background: transparent !important; }
+        body.light header.h-16 { background: rgba(255,255,255,0.85) !important; border-bottom: 1px solid #e2d3b8 !important; backdrop-filter: blur(6px); }
+        body.light #view-title, body.light h2, body.light h3, body.light h4 { color: #1e293b !important; }
+                /* Màu chữ đậm & rõ hơn khi có ảnh nền (tránh chữ nhạt khó đọc) */
+        body.light.has-bg { color: #0f172a; }
+        body.light.has-bg #view-title, body.light.has-bg h2, body.light.has-bg h3, body.light.has-bg h4 { color: #0f172a !important; }
+        body.light.has-bg .text-slate-100, body.light.has-bg .text-slate-200, body.light.has-bg .text-slate-300 { color: #1e293b !important; }
+        body.light.has-bg .text-slate-400, body.light.has-bg .text-slate-500 { color: #475569 !important; }
+        body.light.has-bg aside h1 { color: #92400e !important; }
+        /* Chữ trên tiêu đề nội dung có bóng nhẹ để nổi trên ảnh */
+        body.light.has-bg .flex-1 h3, body.light.has-bg .flex-1 h4 { text-shadow: 0 1px 2px rgba(255,255,255,0.6); }
+                /* Màu chữ trong tab Cấu hình & Hướng dẫn — luôn rõ ở chế độ sáng */
+        body.light #tab-settings label, body.light #tab-guide p,
+        body.light #tab-settings p, body.light #tab-settings span { color: #334155 !important; }
+        body.light #tab-settings h3, body.light #tab-settings h4,
+        body.light #tab-guide h3, body.light #tab-guide h4 { color: #0f172a !important; }
+        body.light #tab-settings input, body.light #tab-settings textarea {
+            background: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; font-weight: 600;
+        }
+        /* Nhãn nhỏ (uppercase tracking) trong cấu hình */
+        body.light #tab-settings .text-slate-400 { color: #475569 !important; }
+        /* Khi có ảnh nền: card cấu hình đục hơn chút để đọc số liệu dễ */
+        body.light.has-bg #tab-settings .bg-slate-950\/40 { background: rgba(255,255,255,0.90) !important; }
+        body.light.has-bg #tab-guide .bg-slate-950\/40 { background: rgba(255,255,255,0.88) !important; }
+        body.light #current-date-badge { background: #fef3e2 !important; color: #b45309 !important; border-color: #f2d9ad !important; }
+
+        /* Thẻ / card / bảng nền sáng */
+        body.light .bg-slate-950\/60, body.light .bg-slate-950\/40, body.light .bg-slate-900\/80,
+        body.light .bg-slate-900\/60, body.light .bg-slate-900\/50, body.light .bg-slate-900\/40,
+        body.light .bg-slate-900 { background: rgba(255,255,255,0.94) !important; }
+                /* Khi CÓ ảnh nền: card & sidebar hơi trong để thấy ảnh mờ phía sau, có làm nét kính (glass) */
+        body.light.has-bg .bg-slate-950\/60, body.light.has-bg .bg-slate-950\/40,
+        body.light.has-bg .bg-slate-900\/80, body.light.has-bg .bg-slate-900\/60,
+        body.light.has-bg .bg-slate-900\/50, body.light.has-bg .bg-slate-900\/40,
+        body.light.has-bg .bg-slate-900 {
+            background: rgba(255,255,255,0.82) !important;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+        body.light.has-bg aside.w-72 { background: rgba(255,255,255,0.80) !important; backdrop-filter: blur(10px); }
+        body.light.has-bg header.h-16 { background: rgba(255,255,255,0.75) !important; backdrop-filter: blur(10px); }
+        /* Thead bảng khi có ảnh nền */
+        body.light.has-bg thead.bg-slate-900, body.light.has-bg .bg-slate-900\/50 { background: rgba(248,245,239,0.90) !important; }
+        body.light .border-slate-800, body.light .border-slate-700 { border-color: #e5e7eb !important; }
+        body.light thead.bg-slate-900, body.light .bg-slate-900\/50 { background: #f8f5ef !important; }
+        body.light .text-slate-100, body.light .text-slate-200, body.light .text-slate-300 { color: #334155 !important; }
+        body.light .text-slate-400, body.light .text-slate-500, body.light .text-slate-600 { color: #64748b !important; }
+        body.light .divide-slate-800\/60 > * { border-color: #eef2f7 !important; }
+        body.light tr:hover { background: #fdf8ef !important; }
+
+        /* Ô nhập liệu, select sáng */
+        body.light input, body.light select, body.light textarea {
+            background: #f8fafc !important; border-color: #cbd5e1 !important; color: #1e293b !important;
+        }
+        body.light input::placeholder { color: #94a3b8 !important; }
+
+        /* Modal sáng */
+        body.light .bg-slate-900.border { background: #ffffff !important; }
+
+        /* Giữ nút màu (amber/emerald/blue...) hiển thị đúng, chỉ chỉnh chữ nút xám */
+        body.light .bg-slate-800 { background: #eef2f7 !important; color: #334155 !important; }
+        body.light .bg-slate-800:hover, body.light .bg-slate-700:hover { background: #e2e8f0 !important; }
+
+        /* Bảng in luôn nền trắng chữ đen (không đổi theo chế độ) */
+        body.light .print-only { background: #fff !important; color: #000 !important; }
+
+        /* ============================================================
+           THANH CUỘN TO & RÕ - dễ kéo trên cả desktop lẫn cảm ứng
+           ============================================================ */
+        ::-webkit-scrollbar { width: 14px; height: 16px; }
+        ::-webkit-scrollbar-track { background: rgba(148,163,184,0.15); border-radius: 8px; }
         ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 4px;
+            background: linear-gradient(180deg, #f59e0b, #d97706);
+            border-radius: 8px;
+            border: 3px solid transparent;
+            background-clip: padding-box;
         }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
+        ::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #d97706, #b45309); background-clip: padding-box; border: 3px solid transparent; }
+        body.light ::-webkit-scrollbar-track { background: rgba(180,83,9,0.10); }
+        /* Firefox */
+        * { scrollbar-width: auto; scrollbar-color: #d97706 rgba(148,163,184,0.15); }
+
+        /* Thanh cuộn NGANG của các bảng: dày & nổi bật hơn để dễ kéo */
+        .overflow-x-auto::-webkit-scrollbar { height: 18px; }
+        .overflow-x-auto::-webkit-scrollbar-thumb {
+            background: linear-gradient(90deg, #f59e0b, #d97706);
+            border-radius: 9px; border: 3px solid transparent; background-clip: padding-box;
         }
+        .tab-content table::-webkit-scrollbar { height: 18px; }
+
+        /* Gợi ý có thể kéo ngang: đường viền cam nhạt ở đáy vùng cuộn */
+        .overflow-x-auto { scroll-behavior: smooth; }
+
     </style>
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col">
@@ -226,6 +352,10 @@
                         <i class="fa-solid fa-sliders w-5 text-center"></i>
                         <span>Cấu hình Hệ thống</span>
                     </button>
+                    <button onclick="switchTab('guide')" id="nav-guide" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-slate-100 hover:bg-slate-800/40">
+                        <i class="fa-solid fa-circle-question w-5 text-center"></i>
+                        <span>Hướng dẫn</span>
+                    </button>
                 </nav>
             </div>
 
@@ -247,6 +377,19 @@
                 <div class="flex items-center space-x-4">
                     <button id="hamburger-btn" onclick="toggleSidebar()" class="items-center justify-center w-9 h-9 rounded-lg bg-slate-800 text-amber-400 border border-slate-700"><i class="fa-solid fa-bars"></i></button>
                     <button onclick="toggleTheme()" title="Đổi giao diện Sáng/Tối" class="items-center justify-center w-9 h-9 rounded-lg bg-slate-800 text-amber-400 border border-slate-700"><i class="fa-solid fa-circle-half-stroke"></i></button>
+                    <select onchange="setBackground(this.value)" id="bg-selector" title="Chọn ảnh nền (chế độ sáng)" class="bg-slate-800 text-amber-400 border border-slate-700 rounded-lg px-2 py-2 text-xs h-9">
+                        <option value="">Nền mặc định (gradient)</option>
+                        <option value="https://images.unsplash.com/photo-1545262810-77515befe149?w=1920&q=80">Trạm xăng hiện đại</option>
+                        <option value="https://images.unsplash.com/photo-1615486511484-92e172cc4fe0?w=1920&q=80">Bồn chứa nhiên liệu</option>
+                        <option value="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=1920&q=80">Công nghiệp xanh dương</option>
+                        <option value="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1920&q=80">Toà nhà văn phòng</option>
+                        <option value="https://images.unsplash.com/photo-1497435334941-8c899ee9e8e9?w=1920&q=80">Nền trắng tinh tối giản</option>
+                    </select>
+                    <div id="bg-opacity-wrap" class="hidden items-center gap-2 bg-slate-800 border border-slate-700 rounded-lg px-3 h-9">
+                        <i class="fa-solid fa-image text-amber-400 text-xs"></i>
+                        <input type="range" min="0" max="90" value="55" id="bg-opacity" oninput="setBgOpacity(this.value)" class="w-24 accent-amber-500 cursor-pointer" title="Kéo để chỉnh độ mờ ảnh nền (trái = rõ, phải = mờ)">
+                        <span id="bg-opacity-val" class="text-xs text-amber-400 w-8 text-right">55%</span>
+                    </div>
                     <h2 id="view-title" class="text-lg font-bold text-slate-100">Bảng tổng quan</h2>
                     <span class="text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700" id="current-date-badge">Tháng: --/----</span>
                 </div>
@@ -255,7 +398,7 @@
                         <i class="fa-solid fa-file-import text-amber-400"></i>
                         <span>Nhập Excel</span>
                     </button>
-                    <button onclick="runAllocationEngine()" class="flex items-center space-x-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 px-4 py-2 rounded-lg text-sm font-bold shadow-lg shadow-amber-500/10 transition-all">
+                    <button onclick="goToAllocationTab()" class="flex items-center space-x-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 px-4 py-2 rounded-lg text-sm font-bold shadow-lg shadow-amber-500/10 transition-all">
                         <i class="fa-solid fa-bolt"></i>
                         <span>Chạy Phân bổ</span>
                     </button>
@@ -285,8 +428,8 @@
                         </div>
                         <div class="bg-slate-950/60 border border-slate-800 p-5 rounded-xl flex items-center justify-between">
                             <div>
-                                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Tổng Dầu nhập hóa đơn</span>
-                                <p class="text-3xl font-bold mt-1 text-slate-100" id="stat-do-qty">0 Lít</p>
+                                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Tổng nhiên liệu nhập</span>
+                                <p class="text-2xl font-bold mt-1 text-slate-100" id="stat-do-qty">0 Lít</p>
                             </div>
                             <div class="w-12 h-12 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-400 text-xl"><i class="fa-solid fa-droplet"></i></div>
                         </div>
@@ -296,6 +439,17 @@
                                 <p class="text-3xl font-bold mt-1 text-rose-500" id="stat-violations-count">0</p>
                             </div>
                             <div class="w-12 h-12 rounded-lg bg-rose-500/10 flex items-center justify-center text-rose-400 text-xl"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                        </div>
+                    </div>
+
+                    <!-- Chi tiết nhiên liệu: Nhập hóa đơn vs Đã phân bổ -->
+                    <div class="bg-slate-950/40 border border-slate-800 rounded-xl p-6">
+                        <h3 class="font-bold text-slate-200 mb-4 flex items-center space-x-2">
+                            <i class="fa-solid fa-gas-pump text-amber-400"></i>
+                            <span>Cân đối Nhiên liệu tháng này (Nhập hóa đơn ↔ Đã phân bổ)</span>
+                        </h3>
+                        <div id="fuel-balance-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- JS render -->
                         </div>
                     </div>
 
@@ -509,34 +663,16 @@
                             <button onclick="runAllocationEngine('SCALED')" class="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white px-4 py-2.5 rounded-lg text-sm font-bold shadow-lg transition-all mt-5" title="Rải đều theo hệ số: mỗi ngày cấp = nhu cầu × (tổng dầu/tổng nhu cầu). Nhập = Xuất tuyệt đối, mượt nhất.">
                                 <i class="fa-solid fa-scale-balanced mr-1.5"></i>PA4: Rải đều hệ số
                             </button>
+                            <button onclick="saveAllocationDraft()" class="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white px-4 py-2.5 rounded-lg text-sm font-bold shadow-lg transition-all mt-5" title="Lưu toàn bộ kết quả phân bổ + Sổ Nhập-Xuất-Tồn vào hệ thống">
+                                <i class="fa-solid fa-floppy-disk mr-1.5"></i>Lưu PA
+                            </button>
                             <button onclick="resetAllocation()" class="bg-slate-700 hover:bg-rose-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all mt-5" title="Xóa toàn bộ kết quả phân bổ tháng này">
                                 <i class="fa-solid fa-eraser mr-1.5"></i>Reset
                             </button>
+                            <div class="mt-5 flex items-center"><span id="alloc-draft-badge" class="text-xs px-3 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700">Chưa có dữ liệu</span></div>
                         </div>
                     </div>
-
-                    <!-- Step-by-step Math Explainers -->
-                    <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-6">
-                        <h4 class="font-semibold text-slate-300 mb-3 flex items-center space-x-2">
-                            <i class="fa-solid fa-circle-info text-amber-400"></i>
-                            <span>Công thức phân bổ ngược trọng số áp dụng:</span>
-                        </h4>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-400">
-                            <div class="bg-slate-900/60 p-4 border border-slate-800 rounded-lg">
-                                <span class="font-bold text-slate-300 block mb-1">1. Định mức Lý thuyết</span>
-                                <code class="text-amber-400">ĐM_LýThuyết = ĐịnhMức_Ca × SốCaThựcTế</code>
-                            </div>
-                            <div class="bg-slate-900/60 p-4 border border-slate-800 rounded-lg">
-                                <span class="font-bold text-slate-300 block mb-1">2. Tỷ lệ Phân bổ</span>
-                                <code class="text-amber-400">Lượng_Cấp = (ĐM_LýThuyết / Tổng_ĐM_LýThuyết) × Tổng_HóaĐơn</code>
-                            </div>
-                            <div class="bg-slate-900/60 p-4 border border-slate-800 rounded-lg">
-                                <span class="font-bold text-slate-300 block mb-1">3. Điều chỉnh Số dư</span>
-                                <code class="text-amber-400">Bù sai số làm tròn vào xe có ĐM_LýThuyết cao nhất</code>
-                            </div>
-                        </div>
-                    </div>
-
+                    
                                         <!-- Bảng Nhập - Xuất - Tồn theo ngày -->
                     <div class="bg-slate-950/40 border border-slate-800 rounded-xl overflow-hidden">
                         <div class="p-4 bg-slate-900/80 border-b border-slate-800 flex justify-between items-center">
@@ -657,6 +793,9 @@
                             <button onclick="exportSlipsExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
                                 <i class="fa-solid fa-file-excel mr-1.5"></i>Xuất Excel danh sách phiếu tháng
                             </button>
+                            <button onclick="exportSlipsSummaryReport()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
+                                <i class="fa-solid fa-table-list mr-1.5"></i>Xuất báo cáo tổng hợp phiếu cấp
+                            </button>
                         </div>
                     </div>
 
@@ -678,7 +817,7 @@
                         <!-- Cột giữa: AI Soạn nhật ký tự động -->
                         <div class="bg-slate-950/40 border border-slate-800 rounded-xl p-6 space-y-4 col-span-2">
                             <div class="flex justify-between items-center border-b border-slate-800 pb-2">
-                                <h4 class="font-bold text-slate-300">AI Viết Nhật Ký Ca Máy Tự Động</h4>
+                                <h4 class="font-bold text-slate-300"><i class="fa-solid fa-robot text-purple-400"></i> AI Viết Nhật Ký Ca Máy Tự Động</h4>
                                 <button onclick="generateAIDiary()" class="text-xs bg-purple-500/20 text-purple-300 border border-purple-500/40 px-2.5 py-1 rounded hover:bg-purple-500/30 transition-colors">
                                     <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Tạo lại bằng AI
                                 </button>
@@ -687,6 +826,47 @@
                                 <!-- JS render AI generated diary cards -->
                             </div>
                         </div>
+                    </div>
+                </div>
+                <!-- TAB: HƯỚNG DẪN THUẬT TOÁN -->
+                <div id="tab-guide" class="tab-content hidden space-y-6">
+                    <div class="bg-slate-950/40 border border-slate-800 rounded-xl p-6">
+                        <h3 class="font-bold text-lg text-slate-200 mb-2"><i class="fa-solid fa-book-open text-amber-400 mr-2"></i>Hiểu nhanh về 4 phương án phân bổ</h3>
+                        <p class="text-sm text-slate-400">Hệ thống chia lượng dầu/xăng mua thực tế (theo hóa đơn) cho các xe, dựa trên số ca vận hành trong Nhật ký. Mỗi phương án có cách chia khác nhau. Dưới đây là giải thích đơn giản để bạn chọn đúng.</p>
+                    </div>
+
+                    <div class="bg-slate-950/40 border border-slate-800 rounded-xl p-6 space-y-3">
+                        <h4 class="font-bold text-amber-400"><i class="fa-solid fa-fill-drip mr-2"></i>PA1 - Vét cạn kho</h4>
+                        <p class="text-sm text-slate-300">Chia HẾT 100% dầu của từng hóa đơn cho các xe, không để tồn kho. Số ca được suy ngược từ lượng dầu đã chia.</p>
+                        <p class="text-sm text-slate-400"><b class="text-slate-200">Khi nào dùng:</b> Khi bạn muốn toàn bộ dầu mua trong tháng phải được cấp hết, khớp tuyệt đối với hóa đơn (Nhập = Xuất, không tồn).</p>
+                        <p class="text-sm text-slate-400"><b class="text-slate-200">Ví dụ:</b> Mua 1.000 L, có 2 xe chạy. Hệ thống chia hết 1.000 L cho 2 xe theo tỷ lệ số ca của mỗi xe.</p>
+                    </div>
+
+                    <div class="bg-slate-950/40 border border-slate-800 rounded-xl p-6 space-y-3">
+                        <h4 class="font-bold text-blue-400"><i class="fa-solid fa-warehouse mr-2"></i>PA2 - Kho tồn</h4>
+                        <p class="text-sm text-slate-300">Cấp cho xe đúng theo định mức × số ca thực tế. Nếu dư dầu thì để tồn kho chuyển sang ngày sau; nếu thiếu thì xe "nợ" và được cấp bù khi có hóa đơn mới.</p>
+                        <p class="text-sm text-slate-400"><b class="text-slate-200">Khi nào dùng:</b> Khi bạn muốn cấp dầu SÁT với thực tế vận hành nhất, tôn trọng định mức, chấp nhận có tồn kho cuối tháng.</p>
+                        <p class="text-sm text-slate-400"><b class="text-slate-200">Ví dụ:</b> Xe cần 300 L nhưng chỉ mua 250 L → cấp 250 L, ghi nợ 50 L, chờ hóa đơn ngày sau bù.</p>
+                    </div>
+
+                    <div class="bg-slate-950/40 border border-slate-800 rounded-xl p-6 space-y-3">
+                        <h4 class="font-bold text-purple-400"><i class="fa-solid fa-arrows-spin mr-2"></i>PA3 - Luân chuyển ngày</h4>
+                        <p class="text-sm text-slate-300">Kho luân chuyển theo từng ngày, gán rõ mỗi ca dùng dầu của nhà cung cấp nào. Khi thiếu dầu, hệ thống điều chỉnh theo lựa chọn của bạn (ưu tiên theo STT xe, hoặc chia theo tỷ lệ). Có thêm lớp "dao động hồ sơ" để lượng cấp mỗi ngày nhìn tự nhiên.</p>
+                        <p class="text-sm text-slate-400"><b class="text-slate-200">Khi nào dùng:</b> Khi cần hồ sơ chi tiết theo từng nhà cung cấp và từng ngày, phục vụ đối soát chặt chẽ nhất.</p>
+                        <p class="text-sm text-slate-400"><b class="text-slate-200">Lưu ý:</b> Có 2 chế độ khi thiếu dầu — "Ưu tiên theo STT" (xe STT nhỏ được cấp đủ trước) và "Chia theo tỷ lệ" (mọi xe cùng bị giảm theo tỷ lệ).</p>
+                    </div>
+
+                    <div class="bg-slate-950/40 border border-slate-800 rounded-xl p-6 space-y-3">
+                        <h4 class="font-bold text-teal-400"><i class="fa-solid fa-scale-balanced mr-2"></i>PA4 - Rải đều hệ số</h4>
+                        <p class="text-sm text-slate-300">Tính một hệ số chung = Tổng dầu ÷ Tổng nhu cầu, rồi nhân hệ số này vào nhu cầu mỗi ngày. Lượng cấp được rải đều, mượt nhất, Nhập = Xuất tuyệt đối.</p>
+                        <p class="text-sm text-slate-400"><b class="text-slate-200">Khi nào dùng:</b> Khi muốn kết quả đơn giản, đều đặn, dễ giải trình, không cần bám sát từng hóa đơn theo ngày.</p>
+                        <p class="text-sm text-slate-400"><b class="text-slate-200">Ví dụ:</b> Tổng mua 900 L, tổng nhu cầu 1.000 L → hệ số 90%. Mọi xe/ngày đều được cấp 90% định mức.</p>
+                    </div>
+
+                    <div class="bg-slate-950/40 border border-slate-800 rounded-xl p-6 space-y-3">
+                        <h4 class="font-bold text-slate-200"><i class="fa-solid fa-list-check mr-2"></i>Quy trình vận hành đề xuất</h4>
+                        <p class="text-sm text-slate-300">Thứ tự làm việc chuẩn: nhập Phương tiện & Định mức, rồi nhập Nhật ký vận hành (số ca thực tế), tiếp đó nhập Hóa đơn mua vào. Sau đó vào tab Phân bổ, chọn tháng, chạy thử một phương án để XEM kết quả, kiểm tra Sổ Nhập-Xuất-Tồn và các cảnh báo. Khi thấy hợp lý thì bấm "Lưu PA" để lưu. Cuối cùng sang tab In Phiếu & Báo cáo để in phiếu cấp và xuất báo cáo.</p>
+                        <p class="text-sm text-amber-400"><i class="fa-solid fa-lightbulb mr-1"></i>Mẹo: Bạn có thể chạy thử lần lượt cả 4 phương án để so sánh, vì khi chưa bấm "Lưu PA" thì dữ liệu chưa bị ghi đè.</p>
                     </div>
                 </div>
 

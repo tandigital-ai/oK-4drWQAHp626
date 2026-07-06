@@ -76,6 +76,17 @@ function syncAllMonthInputs() {
     appState.filters.allocations.from = first;
     appState.filters.allocations.to = last;
   }
+
+  // Tự động vẽ lại dữ liệu cho các tab đang mở (không cần bấm "Xem")
+  const logTab = document.getElementById('tab-operation-logs');
+  if (logTab && !logTab.classList.contains('hidden') && typeof renderLogMatrix === 'function') {
+    renderLogMatrix();
+  }
+  const sumTab = document.getElementById('tab-summary');
+  if (sumTab && !sumTab.classList.contains('hidden') && typeof runSummary === 'function') {
+    initSummaryTab();
+    runSummary();
+  }
 }
 function updateDateBadge() { const b = document.getElementById('current-date-badge'); if (b) { const d = appState.currentDate; b.textContent = d ? ('Tháng: ' + d.slice(5, 7) + '/' + d.slice(0, 4)) : 'Tháng: --/----'; } }
 function syncConfigInputs() { setVal('cfg-yellow', THRESHOLD_YELLOW); setVal('cfg-red', THRESHOLD_RED); setVal('cfg-upper', ANOMALY_UPPER_LIMIT); setVal('cfg-lower', ANOMALY_LOWER_LIMIT); setVal('cfg-company', COMPANY_INFO.company); setVal('cfg-unit', COMPANY_INFO.unit); setVal('cfg-note', COMPANY_INFO.note); }
@@ -83,9 +94,58 @@ function syncConfigInputs() { setVal('cfg-yellow', THRESHOLD_YELLOW); setVal('cf
 function toggleTheme() {
   document.body.classList.toggle('light');
   localStorage.setItem('fams_theme', document.body.classList.contains('light') ? 'light' : 'dark');
+  // Khi bật chế độ sáng, khôi phục ảnh nền đã chọn (nếu có)
+  if (document.body.classList.contains('light')) {
+    const saved = localStorage.getItem('fams_bg') || '';
+    applyBackground(saved);
+    const sel = document.getElementById('bg-selector'); if (sel) sel.value = saved;
+  } else {
+    document.body.classList.remove('has-bg');
+  }
 }
-// Khôi phục chế độ giao diện đã chọn khi mở app
-(function () { if (localStorage.getItem('fams_theme') === 'light') document.addEventListener('DOMContentLoaded', () => document.body.classList.add('light')); })();
+
+// Chọn & lưu ảnh nền (chỉ áp dụng ở chế độ sáng)
+function setBackground(url) {
+  localStorage.setItem('fams_bg', url || '');
+  applyBackground(url);
+  showToast(url ? 'Đã đổi ảnh nền' : 'Đã trở về nền gradient mặc định', 'info');
+}
+function applyBackground(url) {
+  const wrap = document.getElementById('bg-opacity-wrap');
+  if (url && document.body.classList.contains('light')) {
+    document.body.style.setProperty('--fams-bg-image', `url('${url}')`);
+    document.body.classList.add('has-bg');
+    // hiện thanh trượt độ mờ, khôi phục giá trị đã lưu
+    const saved = localStorage.getItem('fams_overlay');
+    const val = (saved !== null) ? Number(saved) : 55;
+    setBgOpacity(val);
+    const slider = document.getElementById('bg-opacity'); if (slider) slider.value = val;
+    if (wrap) { wrap.classList.remove('hidden'); wrap.classList.add('flex'); }
+  } else {
+    document.body.classList.remove('has-bg');
+    document.body.style.removeProperty('--fams-bg-image');
+    if (wrap) { wrap.classList.add('hidden'); wrap.classList.remove('flex'); }
+  }
+}
+
+// Chỉnh độ mờ lớp phủ ảnh nền: value 0..90 (0 = ảnh rõ nhất, 90 = mờ nhất)
+function setBgOpacity(value) {
+  const v = Number(value);
+  document.body.style.setProperty('--fams-overlay', (v / 100).toString());
+  localStorage.setItem('fams_overlay', v);
+  const label = document.getElementById('bg-opacity-val'); if (label) label.textContent = v + '%';
+}
+// Khôi phục chế độ giao diện & ảnh nền đã chọn khi mở app
+(function () {
+  document.addEventListener('DOMContentLoaded', () => {
+    if (localStorage.getItem('fams_theme') === 'light') {
+      document.body.classList.add('light');
+      const saved = localStorage.getItem('fams_bg') || '';
+      const sel = document.getElementById('bg-selector'); if (sel) sel.value = saved;
+      applyBackground(saved);
+    }
+  });
+})();
 
 function toggleSidebar() { document.body.classList.toggle('sidebar-open'); }
 function closeSidebar() { document.body.classList.remove('sidebar-open'); }
@@ -99,6 +159,14 @@ document.addEventListener('DOMContentLoaded', function () {
   const ov = document.getElementById('sidebar-overlay');
   if (ov) ov.addEventListener('click', closeSidebar);
 });
+// Nút thao tác nhanh ở header: chỉ chuyển sang tab Phân bổ & Đối soát,
+// KHÔNG tự chạy phân bổ (để người dùng tự chọn PA1/PA2/PA3/PA4).
+function goToAllocationTab() {
+  switchTab('allocation');
+  const el = document.getElementById('alloc-month');
+  if (el && !el.value) el.value = appState.currentDate.slice(0, 7);
+  showToast('Hãy chọn phương án phân bổ để chạy.', 'info');
+}
 
 function switchTab(t) {
   closeSidebar(); // đóng ngăn kéo sau khi chọn menu trên điện thoại
@@ -106,12 +174,13 @@ function switchTab(t) {
   const tab = document.getElementById('tab-' + t); if (tab) tab.classList.remove('hidden');
   document.querySelectorAll('.nav-btn').forEach(b => { b.classList.remove('text-amber-400', 'bg-slate-800/60', 'shadow-sm'); b.classList.add('text-slate-400'); });
   const nav = document.getElementById('nav-' + t); if (nav) { nav.classList.add('text-amber-400', 'bg-slate-800/60', 'shadow-sm'); nav.classList.remove('text-slate-400'); }
-  const titles = { dashboard: 'Bảng tổng quan', vehicles: 'Phương tiện & Định mức', 'operation-plans': 'Kế hoạch Vận hành', 'operation-logs': 'Nhật ký Vận hành', invoices: 'Hóa đơn Mua vào', allocation: 'Phân bổ & Đối soát', reports: 'In Phiếu & Báo cáo', settings: 'Cấu hình Hệ thống' };
+  const titles = { dashboard: 'Bảng tổng quan', vehicles: 'Phương tiện & Định mức', 'operation-plans': 'Kế hoạch Vận hành', 'operation-logs': 'Nhật ký Vận hành', invoices: 'Hóa đơn Mua vào', allocation: 'Phân bổ & Đối soát', reports: 'In Phiếu & Báo cáo', settings: 'Cấu hình Hệ thống', guide: 'Hướng dẫn' };
   const ti = document.getElementById('view-title'); if (ti && titles[t]) ti.textContent = titles[t];
   if (t === 'reports') { renderReportVehicleSelect(); generateAIDiary(); }
   if (t === 'operation-plans') initPlanTab();
   if (t === 'allocation') { const el = document.getElementById('alloc-month'); if (el && !el.value) el.value = appState.currentDate.slice(0, 7); initAllocFilter(); renderAllocationsTable(); }
-  if (t === 'summary') initSummaryTab();
+  if (t === 'operation-logs') { pickLogMonth(); }
+  if (t === 'summary') { initSummaryTab(); runSummary(); }
 }
 function renderAll() { ensureToolbars(); ensureSortHeaders(); ensureAllocNoteHeader(); renderDashboard(); renderVehiclesTable(); renderOperationLogsTable(); renderInvoicesTable(); renderAllocationsTable(); renderStockLedger(); renderProjectsTable(); renderSuppliersTable(); }
 
@@ -184,12 +253,58 @@ function paginate(rows, table) {
   }
   return { items, pager };
 }
+// Vẽ khối cân đối nhiên liệu: mỗi loại nhiên liệu 1 thẻ, so sánh Nhập hóa đơn vs Đã phân bổ.
+function renderFuelBalance() {
+  const box = document.getElementById('fuel-balance-container'); if (!box) return;
+  // Gom theo loại nhiên liệu
+  const fuelSet = new Set();
+  appState.invoices.forEach(i => fuelSet.add(i.fuelType));
+  appState.allocations.forEach(a => fuelSet.add(a.fuelType));
+  if (fuelSet.size === 0) { box.innerHTML = '<p class="text-slate-500 text-sm col-span-2">Chưa có dữ liệu hóa đơn hoặc phân bổ trong tháng này.</p>'; return; }
+
+  const fuelLabel = f => f === 'DO' ? 'Dầu (DO)' : (f === 'A95' ? 'Xăng (A95)' : f);
+  const fuelIcon = f => f === 'DO' ? 'fa-droplet text-amber-400' : (f === 'A95' ? 'fa-fire-flame-simple text-rose-400' : 'fa-gas-pump text-blue-400');
+
+  box.innerHTML = [...fuelSet].sort().map(f => {
+    const nhap = round2(appState.invoices.filter(i => i.fuelType === f).reduce((s, i) => s + (i.quantity || 0), 0));
+    const phanBo = round2(appState.allocations.filter(a => a.fuelType === f).reduce((s, a) => s + (a.allocatedQuantity || 0), 0));
+    const chenh = round2(nhap - phanBo);
+    const pct = nhap > 0 ? Math.min(100, Math.round(phanBo / nhap * 100)) : 0;
+    const barColor = pct >= 100 ? 'bg-emerald-500' : pct >= 90 ? 'bg-amber-500' : 'bg-blue-500';
+    const chenhLabel = chenh > 0.01 ? `Còn tồn/chưa cấp: ${chenh.toLocaleString('vi-VN')} L`
+      : chenh < -0.01 ? `Cấp vượt nhập: ${Math.abs(chenh).toLocaleString('vi-VN')} L` : 'Cân đối (Nhập = Phân bổ)';
+    const chenhColor = chenh > 0.01 ? 'text-amber-400' : chenh < -0.01 ? 'text-rose-400' : 'text-emerald-400';
+    return `<div class="bg-slate-900/60 border border-slate-800 rounded-lg p-4">
+      <div class="flex items-center justify-between mb-3">
+        <span class="font-semibold text-slate-200"><i class="fa-solid ${fuelIcon(f)} mr-2"></i>${fuelLabel(f)}</span>
+        <span class="text-xs ${chenhColor}">${chenhLabel}</span>
+      </div>
+      <div class="grid grid-cols-2 gap-3 mb-3 text-sm">
+        <div class="bg-slate-950/60 rounded-lg p-3">
+          <div class="text-xs text-slate-400">Nhập hóa đơn</div>
+          <div class="text-lg font-bold text-emerald-400">${nhap.toLocaleString('vi-VN')} L</div>
+        </div>
+        <div class="bg-slate-950/60 rounded-lg p-3">
+          <div class="text-xs text-slate-400">Đã phân bổ</div>
+          <div class="text-lg font-bold text-amber-400">${phanBo.toLocaleString('vi-VN')} L</div>
+        </div>
+      </div>
+      <div class="w-full bg-slate-800 rounded-full h-2.5"><div class="${barColor} h-2.5 rounded-full" style="width:${pct}%"></div></div>
+      <div class="text-xs text-slate-500 mt-1 text-right">Đã phân bổ ${pct}% lượng nhập</div>
+    </div>`;
+  }).join('');
+}
 
 // DASHBOARD
 function renderDashboard() {
+  renderFuelBalance();
   setText('stat-vehicles-count', appState.vehicles.length);
   setText('stat-shifts-count', appState.operationLogs.reduce((s, l) => s + (l.actualShifts || 0), 0));
-  setText('stat-do-qty', appState.invoices.filter(i => i.fuelType === 'DO').reduce((s, i) => s + i.quantity, 0).toLocaleString('vi-VN') + ' Lít');
+  {
+    const doQty = round2(appState.invoices.filter(i => i.fuelType === 'DO').reduce((s, i) => s + (i.quantity || 0), 0));
+    const a95Qty = round2(appState.invoices.filter(i => i.fuelType === 'A95').reduce((s, i) => s + (i.quantity || 0), 0));
+    setText('stat-do-qty', `${doQty.toLocaleString('vi-VN')} L dầu · ${a95Qty.toLocaleString('vi-VN')} L xăng`);
+  }
   setText('stat-violations-count', appState.violations.length);
   const cont = document.getElementById('monthly-plan-progress-container');
   if (cont) cont.innerHTML = appState.vehicles.length === 0 ? '<p class="text-slate-500 text-sm">Chưa có dữ liệu phương tiện.</p>' : appState.vehicles.map(v => { const al = appState.allocations.filter(a => a.vehicleId === v.vehicleId).reduce((s, a) => s + a.allocatedQuantity, 0); const pct = v.monthlyPlan ? Math.min(100, Math.round(al / v.monthlyPlan * 100)) : 0; const c = pct >= 100 ? 'bg-rose-500' : pct >= 90 ? 'bg-amber-500' : 'bg-emerald-500'; return `<div><div class="flex justify-between text-xs text-slate-400 mb-1"><span>${v.licensePlate} (${v.fuelType})</span><span>${al.toLocaleString('vi-VN')} / ${v.monthlyPlan.toLocaleString('vi-VN')} L</span></div><div class="w-full bg-slate-800 rounded-full h-2.5"><div class="${c} h-2.5 rounded-full" style="width:${pct}%"></div></div></div>`; }).join('');
@@ -455,9 +570,50 @@ async function onAllocMonthChange() {
   appState.violations = await validateAllocations(appState.allocations);
   initAllocFilter(); renderAll(); showLoading(false);
 }
+// Lấy kết quả phân bổ vừa tính (bản nháp) từ bộ nhớ toàn cục
+async function collectDraftAllocations() {
+  window.__FAMS_DRAFT_MODE = false; // tắt cờ nháp sau khi đã lấy kết quả
+  return window.__FAMS_DRAFT_ALLOCATIONS || [];
+}
+
+// Cập nhật trạng thái nút Lưu / nhãn nháp trên tab Phân bổ
+function updateAllocSaveState() {
+  const badge = document.getElementById('alloc-draft-badge');
+  if (badge) {
+    if (window.__FAMS_HAS_DRAFT) { badge.textContent = '● BẢN NHÁP - chưa lưu'; badge.className = 'text-xs px-3 py-1 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40 font-semibold'; }
+    else { badge.textContent = '✓ Đã lưu'; badge.className = 'text-xs px-3 py-1 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-semibold'; }
+  }
+}
+
+// LƯU BẢN NHÁP: ghi toàn bộ phân bổ + sổ NXT + ghi chú vào DB & localStorage
+async function saveAllocationDraft() {
+  if (!window.__FAMS_HAS_DRAFT || appState.allocations.length === 0) { showToast('Chưa có bản nháp để lưu. Hãy chạy một phương án trước.', 'error'); return; }
+  if (isPeriodLocked(appState.currentDate)) { showToast('Kỳ này đang KHÓA, không thể lưu.', 'error'); return; }
+  showConfirm(`Lưu kết quả phân bổ tháng ${appState.currentDate.slice(0,7)} vào hệ thống? Thao tác sẽ GHI ĐÈ kết quả đã lưu trước đó (nếu có).`, async () => {
+    showLoading(true, 'Đang lưu kết quả phân bổ...');
+    try {
+      const ym = appState.currentDate.slice(0, 7);
+      const [y, m] = ym.split('-').map(Number);
+      const dim = new Date(y, m, 0).getDate();
+      const from = ym + '-01', to = ym + '-' + String(dim).padStart(2, '0');
+      // 1) Xóa phân bổ cũ của tháng rồi ghi bản nháp hiện tại
+      await clearAllocationsByRange(from, to);
+      for (const a of appState.allocations) { await putRecord(SHEET_ALLOCATIONS, a); }
+      // 2) Lưu sổ NXT + ghi chú (đang nằm trong bộ nhớ) vào localStorage
+      saveLedgerToStorage(ym);
+      // 3) Nạp lại từ DB để đồng bộ, tắt cờ nháp
+      window.__FAMS_HAS_DRAFT = false;
+      await loadAllData();
+      appState.violations = await validateAllocations(appState.allocations);
+      renderAll(); updateAllocSaveState();
+      showLoading(false); showToast(`Đã LƯU kết quả phân bổ tháng ${ym}`, 'success');
+    } catch (e) { showLoading(false); showToast('Lỗi lưu: ' + (e.message || e), 'error'); }
+  });
+}
 
 async function runAllocationEngine(mode) {
   try {
+    window.__FAMS_DRAFT_MODE = true; // bật chế độ nháp: các hàm phân bổ KHÔNG ghi DB
     const am = document.getElementById('alloc-month');
     if (am && am.value) { appState.currentDate = am.value + '-01'; }
     if (!appState.currentDate) { showToast('Vui lòng chọn tháng phân bổ', 'error'); return; }
@@ -472,15 +628,18 @@ async function runAllocationEngine(mode) {
     }
     else if (mode === 'SCALED') await calculateMonthlyAllocationsScaled(appState.currentDate);
     else await calculateMonthlyAllocations(appState.currentDate);
-    saveLedgerToStorage(appState.currentDate.slice(0, 7));
-    await loadAllData();
+    // CHẾ ĐỘ NHÁP: kết quả nằm trong bộ nhớ, CHƯA lưu DB. Bấm "Lưu PA" mới ghi.
+    appState.allocations = (await collectDraftAllocations()) || [];
     appState.violations = await validateAllocations(appState.allocations);
+    window.__FAMS_HAS_DRAFT = true;
     switchTab('allocation');
     initAllocFilter();
     renderAllocationsTable();
-    renderAll();
+    renderStockLedger();
+    renderDashboard();
+    updateAllocSaveState();
     showLoading(false);
-    showToast(`Đã phân bổ cả tháng. Ngày này: ${appState.allocations.length} dòng, ${appState.violations.length} cảnh báo`, appState.violations.some(v => v.severity === 'ERROR') ? 'error' : 'success');
+    showToast(`Đã tính xong (BẢN NHÁP - chưa lưu). ${appState.allocations.length} dòng, ${appState.violations.length} cảnh báo. Bấm "Lưu PA" để lưu.`, appState.violations.some(v => v.severity === 'ERROR') ? 'error' : 'success');
   } catch (err) { console.error(err); showLoading(false); showToast('Lỗi phân bổ: ' + (err.message || err), 'error'); }
 }
 
@@ -1014,10 +1173,73 @@ function printAllSlips() {
   buildPrintArea(appState.allocations);
   window.print();
 }
+// ===== BÁO CÁO TỔNG HỢP PHIẾU CẤP (gom nhóm theo ngày+xe+NCC+nhiên liệu+công trình) =====
+function exportSlipsSummaryReport() {
+  if (appState.allocations.length === 0) { showToast('Chưa có phân bổ để xuất báo cáo', 'error'); return; }
+  const slips = groupAllocationsForSlips(appState.allocations);
+  const numMap = buildSlipNumbers(appState.allocations);
+  // sắp theo ngày -> STT xe
+  slips.sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    const va = appState.vehicles.find(x => x.vehicleId === a.vehicleId);
+    const vb = appState.vehicles.find(x => x.vehicleId === b.vehicleId);
+    return ((va ? va.priority : 999) || 999) - ((vb ? vb.priority : 999) || 999);
+  });
+
+  // Bảng chi tiết từng phiếu (đã gộp)
+  const rows = slips.map((a, i) => {
+    const v = appState.vehicles.find(x => x.vehicleId === a.vehicleId);
+    return {
+      'STT': i + 1,
+      'Số phiếu': numMap[a.allocationId] || '',
+      'Ngày cấp': a.date,
+      'Thứ': thu(a.date),
+      'Biển số xe': v ? v.licensePlate : a.vehicleId,
+      'Nhà cung cấp': getSupplierName(a.supplierId),
+      'Địa điểm nhận': a.location || '',
+      'Loại nhiên liệu': a.fuelType === 'DO' ? 'Dầu' : (a.fuelType === 'A95' ? 'Xăng' : a.fuelType),
+      'Số lượng (L)': a.allocatedQuantity,
+      'Công trình': getProjectName(a.projectId),
+      'Số dòng đã gộp': a._mergedCount || 1
+    };
+  });
+  const totalQty = rows.reduce((s, r) => s + (r['Số lượng (L)'] || 0), 0);
+  rows.push({ 'STT': '', 'Số phiếu': '', 'Ngày cấp': '', 'Thứ': '', 'Biển số xe': '', 'Nhà cung cấp': '', 'Địa điểm nhận': '', 'Loại nhiên liệu': 'TỔNG CỘNG', 'Số lượng (L)': round2(totalQty), 'Công trình': '', 'Số dòng đã gộp': '' });
+
+  // Bảng tổng hợp theo xe (mỗi xe 1 dòng: tổng lít, số phiếu)
+  const byVehicle = {};
+  slips.forEach(a => {
+    if (!byVehicle[a.vehicleId]) byVehicle[a.vehicleId] = { qty: 0, count: 0, fuel: a.fuelType };
+    byVehicle[a.vehicleId].qty = round2(byVehicle[a.vehicleId].qty + a.allocatedQuantity);
+    byVehicle[a.vehicleId].count++;
+  });
+  const sumRows = Object.keys(byVehicle).map(vid => {
+    const v = appState.vehicles.find(x => x.vehicleId === vid);
+    const g = byVehicle[vid];
+    return {
+      'Biển số xe': v ? v.licensePlate : vid,
+      'Loại nhiên liệu': g.fuel === 'DO' ? 'Dầu' : (g.fuel === 'A95' ? 'Xăng' : g.fuel),
+      'Số phiếu cấp': g.count,
+      'Tổng số lượng (L)': g.qty,
+      'Kế hoạch tháng (L)': v ? (v.monthlyPlan || 0) : 0
+    };
+  });
+  sumRows.push({ 'Biển số xe': 'TỔNG CỘNG', 'Loại nhiên liệu': '', 'Số phiếu cấp': slips.length, 'Tổng số lượng (L)': round2(totalQty), 'Kế hoạch tháng (L)': '' });
+
+  // Xuất 2 sheet trong 1 file
+  if (typeof XLSX === 'undefined') { showToast('Chưa nạp thư viện XLSX', 'error'); return; }
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'ChiTiet_PhieuCap');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sumRows), 'TongHop_TheoXe');
+  XLSX.writeFile(wb, 'BaoCao_TongHop_PhieuCap_' + appState.currentDate.slice(0, 7) + '.xlsx');
+  showToast('Đã xuất báo cáo tổng hợp phiếu cấp (2 sheet: chi tiết + theo xe)', 'success');
+}
+
 function exportSlipsExcel() {
   if (appState.allocations.length === 0) { showToast('Chưa có phân bổ để xuất', 'error'); return; }
+  const slipData = groupAllocationsForSlips(appState.allocations);
   const numMap = buildSlipNumbers(appState.allocations);
-  const sorted = [...appState.allocations].sort((a, b) => {
+  const sorted = [...slipData].sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1;
     const va = appState.vehicles.find(x => x.vehicleId === a.vehicleId);
     const vb = appState.vehicles.find(x => x.vehicleId === b.vehicleId);
@@ -1053,6 +1275,8 @@ function supplierCode(supplierId) {
 // Sinh số phiếu ổn định theo NCC + tháng + STT (liên tục trong từng NCC theo thứ tự ngày -> xe)
 // Trả về map: allocationId -> "KL/06/0001"
 function buildSlipNumbers(allocations) {
+  // GỘP nhóm trước khi đánh số (mỗi nhóm 1 số phiếu)
+  allocations = groupAllocationsForSlips(allocations);
   // sắp toàn bộ theo ngày rồi theo STT ưu tiên của xe để STT phiếu ổn định
   const sorted = [...allocations].sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1;
@@ -1103,8 +1327,38 @@ function buildSlipLien(a, soPhieu, lienText) {
     <div style="height:55px"></div>
   </div>`;
 }
+// ===== GOM NHÓM PHIẾU CẤP =====
+// Cộng dồn các bản ghi phân bổ cùng: Ngày + Xe + NCC + Nhiên liệu + Công trình + Địa điểm
+// thành 1 phiếu duy nhất (tổng số lượng), tránh in nhiều phiếu nhỏ lẻ.
+function groupAllocationsForSlips(allocations) {
+  const groups = {};
+  allocations.forEach(a => {
+    const loc = (a.location || '').trim();
+    const key = [a.date, a.vehicleId, a.supplierId || '', a.fuelType || '', a.projectId || '', loc].join('||');
+    if (!groups[key]) {
+      // tạo bản sao dòng đầu tiên làm đại diện cho nhóm
+      groups[key] = {
+        ...a,
+        allocatedQuantity: 0,
+        _mergedIds: [],           // danh sách allocationId gốc đã gộp (để đánh số phiếu ổn định)
+        _mergedCount: 0
+      };
+    }
+    groups[key].allocatedQuantity = round2(groups[key].allocatedQuantity + (a.allocatedQuantity || 0));
+    groups[key]._mergedIds.push(a.allocationId);
+    groups[key]._mergedCount++;
+  });
+  // trả về mảng phiếu đã gộp; dùng allocationId của dòng đầu tiên làm đại diện
+  return Object.values(groups).map(g => {
+    g.allocationId = g._mergedIds[0];
+    return g;
+  });
+}
+
 function buildPrintArea(allocations) {
   const area = document.getElementById('print-area'); if (!area) return;
+  // GỘP các phiếu cùng nhóm (ngày+xe+NCC+nhiên liệu+công trình+địa điểm) thành 1 phiếu
+  allocations = groupAllocationsForSlips(allocations);
   // sắp theo ngày rồi STT xe để in theo thứ tự cấp phát
   const sorted = [...allocations].sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1;

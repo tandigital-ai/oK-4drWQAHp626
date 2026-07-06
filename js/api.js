@@ -708,12 +708,15 @@ async function calculateMonthlyAllocations(targetDate) {
     if (tonCuoiThang > 0.01) monthlyNotes.push({ level: 'INFO', fuel, proj, message: `Nhóm ${fuel}/${proj}: TỒN KHO cuối tháng ${tonCuoiThang} L (chuyển sang tháng sau).` });
   }
 
-  await clearAllocationsByRange(firstDay, lastDay);
-  if (allAllocations.length > 0) {
-    await new Promise((res, rej) => { const tx = db.transaction(SHEET_ALLOCATIONS, 'readwrite'); const st = tx.objectStore(SHEET_ALLOCATIONS); allAllocations.forEach(a => st.put(a)); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+  if (!window.__FAMS_DRAFT_MODE) {
+    await clearAllocationsByRange(firstDay, lastDay);
+    if (allAllocations.length > 0) {
+      await new Promise((res, rej) => { const tx = db.transaction(SHEET_ALLOCATIONS, 'readwrite'); const st = tx.objectStore(SHEET_ALLOCATIONS); allAllocations.forEach(a => st.put(a)); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+    }
   }
   window.__FAMS_MONTHLY_NOTES = monthlyNotes;
   window.__FAMS_STOCK_LEDGER = stockLedger;
+  window.__FAMS_DRAFT_ALLOCATIONS = allAllocations;
   return allAllocations;
 }
 
@@ -797,12 +800,15 @@ async function calculateMonthlyAllocationsDrain(targetDate) {
     stockLedger.push({ date: lastDay, fuel, proj, tonDau: 0, nhap: totalFuel, xuat: totalFuel, tonCuoi: 0, conNo: 0, supplier: sMap[sup] || sup });
   }
 
-  await clearAllocationsByRange(firstDay, lastDay);
-  if (allAllocations.length > 0) {
-    await new Promise((res, rej) => { const tx = db.transaction(SHEET_ALLOCATIONS, 'readwrite'); const st = tx.objectStore(SHEET_ALLOCATIONS); allAllocations.forEach(a => st.put(a)); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+  if (!window.__FAMS_DRAFT_MODE) {
+    await clearAllocationsByRange(firstDay, lastDay);
+    if (allAllocations.length > 0) {
+      await new Promise((res, rej) => { const tx = db.transaction(SHEET_ALLOCATIONS, 'readwrite'); const st = tx.objectStore(SHEET_ALLOCATIONS); allAllocations.forEach(a => st.put(a)); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+    }
   }
   window.__FAMS_MONTHLY_NOTES = monthlyNotes;
   window.__FAMS_STOCK_LEDGER = stockLedger;
+  window.__FAMS_DRAFT_ALLOCATIONS = allAllocations;
   return allAllocations;
 }
 
@@ -1113,12 +1119,15 @@ async function calculateMonthlyAllocationsRolling(targetDate, shortageMode) {
     }
   }
 
-  await clearAllocationsByRange(firstDay, lastDay);
-  if (allAllocations.length > 0) {
-    await new Promise((res, rej) => { const tx = db.transaction(SHEET_ALLOCATIONS, 'readwrite'); const st = tx.objectStore(SHEET_ALLOCATIONS); allAllocations.forEach(a => st.put(a)); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+  if (!window.__FAMS_DRAFT_MODE) {
+    await clearAllocationsByRange(firstDay, lastDay);
+    if (allAllocations.length > 0) {
+      await new Promise((res, rej) => { const tx = db.transaction(SHEET_ALLOCATIONS, 'readwrite'); const st = tx.objectStore(SHEET_ALLOCATIONS); allAllocations.forEach(a => st.put(a)); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+    }
   }
   window.__FAMS_MONTHLY_NOTES = monthlyNotes;
   window.__FAMS_STOCK_LEDGER = stockLedger;
+  window.__FAMS_DRAFT_ALLOCATIONS = allAllocations;
   return allAllocations;
 }
 
@@ -1268,12 +1277,15 @@ async function calculateMonthlyAllocationsScaled(targetDate) {
     monthlyNotes.push({ level: lvl, fuel, proj, message: `PA4 - Kho ${sMap[sup] || sup} (${fuel}/${proj}): Tổng HĐ ${tongDauThang} L / Nhu cầu ${tongCauThang} L → hệ số ${heSoPct}%. Đã rải đều, Nhập = Xuất.` });
   }
 
-  await clearAllocationsByRange(firstDay, lastDay);
-  if (allAllocations.length > 0) {
-    await new Promise((res, rej) => { const tx = db.transaction(SHEET_ALLOCATIONS, 'readwrite'); const st = tx.objectStore(SHEET_ALLOCATIONS); allAllocations.forEach(a => st.put(a)); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+  if (!window.__FAMS_DRAFT_MODE) {
+    await clearAllocationsByRange(firstDay, lastDay);
+    if (allAllocations.length > 0) {
+      await new Promise((res, rej) => { const tx = db.transaction(SHEET_ALLOCATIONS, 'readwrite'); const st = tx.objectStore(SHEET_ALLOCATIONS); allAllocations.forEach(a => st.put(a)); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+    }
   }
   window.__FAMS_MONTHLY_NOTES = monthlyNotes;
   window.__FAMS_STOCK_LEDGER = stockLedger;
+  window.__FAMS_DRAFT_ALLOCATIONS = allAllocations;
   return allAllocations;
 }
 
@@ -1298,12 +1310,15 @@ async function validateAllocations(allocations) {
   allocations.forEach(a => {
     const v = vMap[a.vehicleId]; if (!v) return;
     const log = operationLogs.find(l => l.vehicleId === a.vehicleId);
+    // Số ca hiệu lực: ưu tiên số ca suy ra từ chính bản ghi phân bổ (PA1/PA3/PA4),
+    // nếu không có thì lấy từ nhật ký vận hành thực tế.
+    const effShifts = (a.actualShiftsCalc != null) ? a.actualShiftsCalc : (log ? (log.actualShifts || 0) : 0);
     if (a.theoreticalNorm > 0) {
       const ratio = a.allocatedQuantity / a.theoreticalNorm;
       if (ratio > ANOMALY_UPPER_LIMIT) violations.push(mkV(a, 'OVER_NORM', 'WARNING', `Cấp ${a.allocatedQuantity} L (${Math.round(ratio*100)}% ĐM) - vượt ngưỡng`));
       else if (ratio < ANOMALY_LOWER_LIMIT) violations.push(mkV(a, 'UNDER_NORM', 'WARNING', `Cấp ${a.allocatedQuantity} L (${Math.round(ratio*100)}% ĐM) - thấp hơn ngưỡng`));
     }
-    if ((!log || log.actualShifts <= 0) && a.allocatedQuantity > 0) violations.push(mkV(a, 'NO_OPERATION', 'ERROR', `Xe ${v.licensePlate} không có ca vận hành nhưng được cấp`));
+    if (effShifts <= 0 && a.allocatedQuantity > 0) violations.push(mkV(a, 'NO_OPERATION', 'ERROR', `Xe ${v.licensePlate} không có ca vận hành nhưng được cấp`));
   });
   // Ràng buộc kế hoạch tháng
   const d = new Date(date);

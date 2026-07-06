@@ -167,6 +167,16 @@ function goToAllocationTab() {
   if (el && !el.value) el.value = appState.currentDate.slice(0, 7);
   showToast('Hãy chọn phương án phân bổ để chạy.', 'info');
 }
+// Bật/tắt cố định cột đầu tiên của bảng trong 1 tab (giúp đối chiếu khi nhiều cột)
+function toggleFreezeColumn(tabId, btn) {
+  const tab = document.getElementById(tabId); if (!tab) return;
+  const tables = tab.querySelectorAll('table');
+  const on = !tab.classList.contains('freeze-on');
+  tab.classList.toggle('freeze-on', on);
+  tables.forEach(t => t.classList.toggle('freeze-col', on));
+  if (btn) btn.classList.toggle('active', on);
+  showToast(on ? 'Đã CỐ ĐỊNH cột đầu (cuộn ngang vẫn thấy)' : 'Đã bỏ cố định cột', 'info');
+}
 
 function switchTab(t) {
   closeSidebar(); // đóng ngăn kéo sau khi chọn menu trên điện thoại

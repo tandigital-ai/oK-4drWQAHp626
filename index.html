@@ -253,22 +253,36 @@
         /* Đường viền phải của cột cố định để tách khỏi vùng cuộn */
         .sticky.left-0 { box-shadow: 2px 0 4px rgba(0,0,0,0.08); }
         body.light .sticky.left-0 { box-shadow: 2px 0 5px rgba(180,83,9,0.15); }
-                /* ===== CỐ ĐỊNH CỘT ĐẦU cho các bảng nhiều cột (bật bằng class 'freeze-col') ===== */
-        .freeze-col thead th:first-child,
-        .freeze-col tbody td:first-child {
-            position: sticky;
-            left: 0;
+                /* ===== CỐ ĐỊNH CỘT THEO Ô (click tiêu đề để ghim cột đó) ===== */
+        /* Ô đã được ghim */
+        th.col-frozen, td.col-frozen {
+            position: sticky !important;
             z-index: 5;
-            background: #0f172a;              /* nền tối mặc định */
-            box-shadow: 2px 0 4px rgba(0,0,0,0.25);
+            background: #1e293b;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.30);
         }
-        .freeze-col thead th:first-child { z-index: 6; background: #1e293b; }
-        /* Chế độ sáng */
-        body.light .freeze-col thead th:first-child { background: #f8f5ef !important; color: #0f172a !important; }
-        body.light .freeze-col tbody td:first-child { background: #ffffff !important; color: #0f172a !important; box-shadow: 2px 0 5px rgba(180,83,9,0.15); }
-        /* Nút bật/tắt cố định cột */
-        .freeze-toggle-btn { transition: all .2s; }
-        .freeze-toggle-btn.active { background: #f59e0b !important; color: #0f172a !important; }
+        th.col-frozen { z-index: 6; background: #0f172a; }
+        body.light th.col-frozen { background: #f1e9d8 !important; color: #0f172a !important; }
+        body.light td.col-frozen { background: #ffffff !important; color: #0f172a !important; box-shadow: 2px 0 6px rgba(180,83,9,0.18); }
+        /* Con trỏ & biểu tượng ghim trên tiêu đề có thể ghim */
+        th.col-pinnable { cursor: pointer; position: relative; user-select: none; }
+        /* Chữ tiêu đề = sort. Biểu tượng ghim = vùng bấm riêng để ghim cột. */
+        th.col-pinnable .pin-ico {
+            opacity: .35;
+            margin-left: 6px;
+            font-size: .85em;
+            padding: 4px 5px;              /* nới vùng chạm cho dễ bấm */
+            border-radius: 5px;
+            cursor: pointer;
+            transition: opacity .15s, background .15s, color .15s;
+        }
+        th.col-pinnable:hover .pin-ico { opacity: .7; }
+        th.col-pinnable .pin-ico:hover { opacity: 1; background: rgba(245,158,11,.20); color: #f59e0b; }
+        th.col-frozen .pin-ico { opacity: 1; color: #f59e0b; }
+        /* Trên mobile: biểu tượng ghim to hơn để dễ chạm */
+        @media (max-width: 768px) {
+            th.col-pinnable .pin-ico { font-size: 1em; padding: 6px 7px; }
+        }
         body.light .border-slate-800, body.light .border-slate-700 { border-color: #e5e7eb !important; }
         body.light thead.bg-slate-900, body.light .bg-slate-900\/50 { background: #f8f5ef !important; }
         body.light .text-slate-100, body.light .text-slate-200, body.light .text-slate-300 { color: #334155 !important; }
@@ -537,12 +551,9 @@
                 <div id="tab-vehicles" class="tab-content hidden space-y-6">
                     <div class="flex justify-between items-center">
                         <h3 class="font-bold text-lg text-slate-200">Danh mục Phương tiện & Định mức</h3>
-                        <div class="flex gap-2">
-                            <button onclick="toggleFreezeColumn('tab-vehicles', this)" class="freeze-toggle-btn bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-lg text-sm border border-slate-700" title="Cố định cột đầu để dễ đối chiếu khi cuộn ngang"><i class="fa-solid fa-thumbtack mr-1"></i>Cố định cột</button>
-                            <button onclick="openVehicleModal()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
-                                <i class="fa-solid fa-plus mr-1.5"></i>Thêm phương tiện
-                            </button>
-                        </div>
+                        <button onclick="openVehicleModal()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
+                            <i class="fa-solid fa-plus mr-1.5"></i>Thêm phương tiện
+                        </button>
                     </div>
                     <div class="bg-slate-950/40 border border-slate-800 rounded-xl overflow-hidden">
                         <table class="w-full text-left text-sm text-slate-300">
@@ -645,12 +656,9 @@
                 <div id="tab-invoices" class="tab-content hidden space-y-6">
                     <div class="flex justify-between items-center">
                         <h3 class="font-bold text-lg text-slate-200">Danh sách Hóa đơn Nhiên liệu Mua vào</h3>
-                        <div class="flex gap-2">
-                            <button onclick="toggleFreezeColumn('tab-invoices', this)" class="freeze-toggle-btn bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-lg text-sm border border-slate-700" title="Cố định cột đầu để dễ đối chiếu khi cuộn ngang"><i class="fa-solid fa-thumbtack mr-1"></i>Cố định cột</button>
-                            <button onclick="openInvoiceModal()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
-                                <i class="fa-solid fa-plus mr-1.5"></i>Thêm hóa đơn mới
-                            </button>
-                        </div>
+                        <button onclick="openInvoiceModal()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
+                            <i class="fa-solid fa-plus mr-1.5"></i>Thêm hóa đơn mới
+                        </button>
                     </div>
                     <div class="bg-slate-950/40 border border-slate-800 rounded-xl overflow-hidden">
                         <table class="w-full text-left text-sm text-slate-300">
@@ -754,8 +762,7 @@
                             <button onclick="clearAllocFilter()" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg text-sm"><i class="fa-solid fa-rotate-left mr-1"></i>Bỏ lọc</button>
                         </div>
                         <div class="p-4 bg-slate-900/80 border-b border-slate-800 flex justify-between items-center flex-wrap gap-2">
-                            <span class="font-bold text-slate-300">Bảng chi tiết phân bổ cả tháng (sửa tay ô Phân bổ thực tế rồi bấm Lưu)</span>
-                            <button onclick="toggleFreezeColumn('tab-allocation', this)" class="freeze-toggle-btn bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs border border-slate-700" title="Cố định cột Ngày để dễ đối chiếu"><i class="fa-solid fa-thumbtack mr-1"></i>Cố định cột</button>
+                            <span class="font-bold text-slate-300">Bảng chi tiết phân bổ cả tháng</span>
                             <div class="flex items-center gap-3">
                                 <span id="allocation-summary-badge" class="text-xs bg-slate-800 text-slate-300 px-3 py-1 rounded border border-slate-700">Chưa tính toán</span>
                                 <button onclick="saveAllocationsEdits()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-floppy-disk mr-1"></i>Lưu kết quả kỳ này</button>

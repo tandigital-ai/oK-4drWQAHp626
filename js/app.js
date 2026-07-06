@@ -167,15 +167,71 @@ function goToAllocationTab() {
   if (el && !el.value) el.value = appState.currentDate.slice(0, 7);
   showToast('Hãy chọn phương án phân bổ để chạy.', 'info');
 }
-// Bật/tắt cố định cột đầu tiên của bảng trong 1 tab (giúp đối chiếu khi nhiều cột)
-function toggleFreezeColumn(tabId, btn) {
-  const tab = document.getElementById(tabId); if (!tab) return;
-  const tables = tab.querySelectorAll('table');
-  const on = !tab.classList.contains('freeze-on');
-  tab.classList.toggle('freeze-on', on);
-  tables.forEach(t => t.classList.toggle('freeze-col', on));
-  if (btn) btn.classList.toggle('active', on);
-  showToast(on ? 'Đã CỐ ĐỊNH cột đầu (cuộn ngang vẫn thấy)' : 'Đã bỏ cố định cột', 'info');
+// ===== CỐ ĐỊNH CỘT THEO Ô: click tiêu đề cột để ghim/bỏ ghim cột đó =====
+// Gắn biểu tượng ghim vào tiêu đề mọi bảng. Người dùng bấm để cố định cột tùy chọn.
+function enablePinnableColumns() {
+  document.querySelectorAll('.tab-content table').forEach(table => {
+    const headRow = table.querySelector('thead tr');
+    if (!headRow || headRow.dataset.pinReady) return;
+    headRow.dataset.pinReady = '1';
+    Array.from(headRow.children).forEach((th, index) => {
+      th.classList.add('col-pinnable');
+      // Biểu tượng ghim là VÙNG BẤM RIÊNG (chỉ ghim khi bấm đúng vào biểu tượng)
+      const ico = document.createElement('i');
+      ico.className = 'fa-solid fa-thumbtack pin-ico';
+      ico.title = 'Bấm để ghim / bỏ ghim cột này';
+      ico.addEventListener('click', (e) => {
+        e.stopPropagation();   // chặn lan lên <th> để KHÔNG kích hoạt sort
+        e.preventDefault();
+        togglePinColumn(table, index);
+      });
+      th.appendChild(ico);
+      // KHÔNG gắn sự kiện ghim lên toàn bộ <th> nữa -> click chữ tiêu đề sẽ chạy sort như cũ
+    });
+  });
+}
+
+// Ghim/bỏ ghim cột thứ `index` của 1 bảng, tự tính vị trí left để nhiều cột ghim liền nhau
+function togglePinColumn(table, index) {
+  const headRow = table.querySelector('thead tr');
+  const th = headRow.children[index];
+  const isPinned = th.classList.contains('col-frozen');
+  // đổi trạng thái cột (cả header + mọi ô trong cột)
+  setColumnFrozen(table, index, !isPinned);
+  // tính lại vị trí left cho tất cả cột đang ghim (để chúng dính liền nhau, không chồng)
+  recalcFrozenOffsets(table);
+  showToast(!isPinned ? 'Đã ghim cột (cuộn ngang vẫn thấy)' : 'Đã bỏ ghim cột', 'info');
+}
+
+function setColumnFrozen(table, index, frozen) {
+  const headRow = table.querySelector('thead tr');
+  if (headRow && headRow.children[index]) headRow.children[index].classList.toggle('col-frozen', frozen);
+  table.querySelectorAll('tbody tr').forEach(tr => {
+    // bỏ qua dòng "trống"/"tổng cộng" có colspan
+    if (tr.children[index] && !tr.children[index].hasAttribute('colspan')) {
+      tr.children[index].classList.toggle('col-frozen', frozen);
+    }
+  });
+}
+
+// Cộng dồn chiều rộng các cột đã ghim để đặt thuộc tính left cho từng cột
+function recalcFrozenOffsets(table) {
+  const headRow = table.querySelector('thead tr');
+  let left = 0;
+  Array.from(headRow.children).forEach((th, i) => {
+    if (th.classList.contains('col-frozen')) {
+      const w = th.offsetWidth;
+      th.style.left = left + 'px';
+      table.querySelectorAll('tbody tr').forEach(tr => {
+        const cell = tr.children[i];
+        if (cell && cell.classList.contains('col-frozen')) cell.style.left = left + 'px';
+      });
+      left += w;
+    } else {
+      th.style.left = '';
+      table.querySelectorAll('tbody tr').forEach(tr => { if (tr.children[i]) tr.children[i].style.left = ''; });
+    }
+  });
 }
 
 function switchTab(t) {
@@ -192,7 +248,7 @@ function switchTab(t) {
   if (t === 'operation-logs') { pickLogMonth(); }
   if (t === 'summary') { initSummaryTab(); runSummary(); }
 }
-function renderAll() { ensureToolbars(); ensureSortHeaders(); ensureAllocNoteHeader(); renderDashboard(); renderVehiclesTable(); renderOperationLogsTable(); renderInvoicesTable(); renderAllocationsTable(); renderStockLedger(); renderProjectsTable(); renderSuppliersTable(); }
+function renderAll() { ensureToolbars(); ensureSortHeaders(); ensureAllocNoteHeader(); renderDashboard(); renderVehiclesTable(); renderOperationLogsTable(); renderInvoicesTable(); renderAllocationsTable(); renderStockLedger(); renderProjectsTable(); renderSuppliersTable(); enablePinnableColumns(); }
 
 // TOOLBAR
 function ensureToolbars() { injectToolbar('tab-vehicles', 'vehicles-toolbar', buildVehiclesToolbar()); injectToolbar('tab-invoices', 'invoices-toolbar', buildInvoicesToolbar()); injectToolbar('tab-operation-logs', 'logs-toolbar', buildLogsToolbar()); }
@@ -223,7 +279,7 @@ function setupSort(tbodyId, table, keys) {
   const tbody = document.getElementById(tbodyId); if (!tbody) return;
   const thead = tbody.closest('table').querySelector('thead tr'); if (!thead || thead.dataset.sortReady) return;
   thead.dataset.sortReady = '1';
-  thead.querySelectorAll('th').forEach((th, i) => { const key = keys[i]; if (!key) return; th.style.cursor = 'pointer'; th.addEventListener('click', () => toggleSort(table, key)); th.innerHTML += ' <span class="text-slate-600">⇅</span>'; });
+  thead.querySelectorAll('th').forEach((th, i) => { const key = keys[i]; if (!key) return; th.style.cursor = 'pointer'; th.title = 'Bấm chữ để sắp xếp · bấm biểu tượng ghim để cố định cột'; th.addEventListener('click', () => toggleSort(table, key)); th.innerHTML += ' <span class="text-slate-600">⇅</span>'; });
 }
 function toggleSort(table, key) { const f = appState.filters[table]; if (f.sortKey === key) f.sortDir = -f.sortDir; else { f.sortKey = key; f.sortDir = 1; } if (table === 'vehicles') renderVehiclesTable(); else if (table === 'invoices') renderInvoicesTable(); else if (table === 'logs') renderOperationLogsTable(); }
 function applySort(rows, table) { const f = appState.filters[table]; if (!f.sortKey) return rows; const k = f.sortKey, dir = f.sortDir; return [...rows].sort((a, b) => { let x = a[k], y = b[k]; if (typeof x === 'number' && typeof y === 'number') return (x - y) * dir; x = String(x ?? '').toLowerCase(); y = String(y ?? '').toLowerCase(); return x < y ? -dir : x > y ? dir : 0; }); }

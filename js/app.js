@@ -705,7 +705,7 @@ async function runAllocationEngine(mode) {
     renderDashboard();
     updateAllocSaveState();
     showLoading(false);
-    showToast(`Đã tính xong (BẢN NHÁP - chưa lưu). ${appState.allocations.length} dòng, ${appState.violations.length} cảnh báo. Bấm "Lưu PA" để lưu.`, appState.violations.some(v => v.severity === 'ERROR') ? 'error' : 'success');
+    showToast(`Đã tính xong (BẢN NHÁP - chưa lưu). ${appState.allocations.length} dòng, ${appState.violations.length} cảnh báo. Bấm "Lưu" để lưu.`, appState.violations.some(v => v.severity === 'ERROR') ? 'error' : 'success');
   } catch (err) { console.error(err); showLoading(false); showToast('Lỗi phân bổ: ' + (err.message || err), 'error'); }
 }
 

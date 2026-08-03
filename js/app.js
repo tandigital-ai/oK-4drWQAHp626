@@ -1352,14 +1352,17 @@ function buildSlipNumbers(allocations) {
     if (pa !== pb) return pa - pb;
     return (a.vehicleId || '').localeCompare(b.vehicleId || '');
   });
-  const counters = {}; // theo NCC
+  const counters = {}; // đếm STT riêng cho từng Công trình + NCC + tháng
   const map = {};
   sorted.forEach(a => {
+    const proj = (a.projectId && String(a.projectId).trim()) ? String(a.projectId).trim() : 'CT';
     const code = supplierCode(a.supplierId);
     const mm = a.date.slice(5, 7);
-    const keyCounter = code + '|' + mm;
+    // STT đánh liên tục theo từng nhóm Công trình + NCC + tháng để dễ đối chiếu
+    const keyCounter = proj + '|' + code + '|' + mm;
     counters[keyCounter] = (counters[keyCounter] || 0) + 1;
-    map[a.allocationId] = `${code}/${mm}/${String(counters[keyCounter]).padStart(4, '0')}`;
+    // Định dạng số phiếu: MÃ_CÔNG_TRÌNH / MÃ_NCC / THÁNG / STT
+    map[a.allocationId] = `${proj}/${code}/${mm}/${String(counters[keyCounter]).padStart(3, '0')}`;
   });
   return map;
 }
